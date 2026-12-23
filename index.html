@@ -19,7 +19,7 @@ button.on{border-color:var(--acc);color:var(--acc)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .card h2{font-size:13px;color:var(--mut);margin-bottom:8px;font-weight:600}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;width:100%;container-type:inline-size;touch-action:none;user-select:none;-webkit-user-select:none}
+#board,.bd{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;width:100%;container-type:inline-size;touch-action:none;user-select:none;-webkit-user-select:none}
 .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .l{background:var(--light)}.d{background:var(--dark)}
 .sq.last{box-shadow:inset 0 0 0 100px rgba(246,214,70,.42)}
@@ -40,16 +40,20 @@ button.on{border-color:var(--acc);color:var(--acc)}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:30}
 .modal.open{display:flex}
 .modal .card{display:flex;gap:8px}.modal button{font-size:40px;min-width:64px}
-#boardRow{display:flex;gap:6px}#boardWrap{position:relative;flex:1;min-width:0;align-self:flex-start}
-#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-#bar{width:34px;flex:none;position:relative;background:#333;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end}
-#bar.flip{justify-content:flex-start}
-#barFill{background:#f3f1ea;height:50%;transition:height .3s}
-#barText{position:absolute;top:50%;left:0;right:0;text-align:center;font:700 11px system-ui;background:#1d2229;color:#fff;padding:2px 0}
+#boardRow,.boardRow{display:flex;gap:6px}#boardWrap,.wrap{position:relative;flex:1;min-width:0;align-self:flex-start}
+#arrows,.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#bar,.evalbar{width:34px;flex:none;position:relative;background:#333;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end}
+#bar.flip,.evalbar.flip{justify-content:flex-start}
+#barFill,.fill{background:#f3f1ea;height:50%;transition:height .3s}
+#barText,.bartext{position:absolute;top:50%;left:0;right:0;text-align:center;font:700 11px system-ui;background:#1d2229;color:#fff;padding:2px 0}
 #detail p{margin-top:6px;overflow-wrap:anywhere}#detail h3{font-size:18px}
 #navRow button{min-height:44px;min-width:44px}
 #moves button{padding:6px;text-align:left;min-height:36px}#moves button.on{background:#34412c}
 [hidden]{display:none!important}
+#labPalette{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}#labPalette button{min-height:48px}#labPalette button.pal{font-size:28px;background:#6f8f5f;border-width:2px}#labPalette button.on{border-color:#fff}
+#labPalette button:nth-child(-n+2){grid-column:span 3}#labPalette .pal{touch-action:none;pointer-events:auto}
+button.chip{min-height:40px;margin:2px;padding:6px 9px}.branch{border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
+.saved{border-top:1px solid var(--line);padding:8px 0}#labOut p,#labCompare p{margin-top:6px}#labOut h3,#labCompare h3{font-size:15px;margin-top:10px}
 .page{display:none}.page.act{display:contents}
 textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font:12px monospace}
 @media(max-width:900px){main{grid-template-columns:minmax(0,600px)}}
@@ -60,13 +64,14 @@ textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:
 <nav>
   <h1>♞ Chess Trainer AI</h1>
   <button data-page="play" class="on">Jugar</button>
+  <button data-page="lab">Laboratorio</button>
   <button data-page="config">Motor</button>
   <button disabled title="Etapa 2">Aperturas · etapa 2</button>
   <button disabled title="Etapa 4">Entrenar · etapa 4</button>
   <button disabled title="Etapa 5">Estadísticas · etapa 5</button>
 </nav>
 <main>
-  <section>
+  <section id="playBoardCol">
     <div id="boardRow">
       <div id="bar" aria-label="Barra de evaluación"><div id="barFill"></div><span id="barText">–</span></div>
       <div id="boardWrap"><div id="board" aria-label="Tablero de ajedrez"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
@@ -84,7 +89,7 @@ textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:
     </div>
   </section>
 
-  <aside>
+  <aside id="playPanel">
     <div class="page act" id="p-play">
       <div>
       <div class="card">
@@ -140,6 +145,46 @@ textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:
       </div>
       </div>
     </div>
+  </aside>
+  <section id="labCol" hidden>
+    <div class="row" id="labTabs"><button data-tab="edit">Editar</button><button data-tab="analyze">Analizar</button><button data-tab="play">Jugar</button><button data-tab="tree">Variantes</button></div>
+    <div id="labBoardRow" class="boardRow">
+      <div id="labBar" class="evalbar"><div id="labFill" class="fill"></div><span id="labBarText" class="bartext">–</span></div>
+      <div class="wrap"><div id="labBoard" class="bd" aria-label="Tablero del laboratorio"></div><svg id="labArrows" class="ov" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+    </div>
+    <div class="row" id="labNav" style="margin-top:8px"><button id="labFirst">⏮ Original</button><button id="labBack">◀ Atrás</button><button id="labFwd">Adelante ▶</button></div>
+    <div class="row" style="margin-top:8px"><button id="labFlip">Girar tablero</button></div>
+    <p id="labStatus" role="status" style="font-weight:600"></p>
+    <p id="labMsg" role="alert" style="color:#f0c15c"></p>
+    <div class="card" data-labshow="edit"><h2>Piezas (toca o arrastra al tablero)</h2><div id="labPalette"></div>
+      <div class="row" style="margin-top:8px"><button id="labClear">Limpiar tablero</button><button id="labInitial">Posición inicial</button></div></div>
+  </section>
+  <aside id="labPanel" hidden>
+    <div class="card" data-labshow="edit"><h2>Configuración</h2>
+      <div class="row"><select id="labTurn" aria-label="Turno"><option value="w">Juegan blancas</option><option value="b">Juegan negras</option></select><select id="labEp" aria-label="Captura al paso"></select></div>
+      <div class="row"><label><input type="checkbox" id="castleK"> Blancas O-O</label><label><input type="checkbox" id="castleQ"> Blancas O-O-O</label></div>
+      <div class="row"><label><input type="checkbox" id="castlek"> Negras O-O</label><label><input type="checkbox" id="castleq"> Negras O-O-O</label></div>
+      <textarea id="labFen" aria-label="FEN"></textarea><div class="row"><button id="labLoadFen">Aplicar FEN</button></div>
+      <p class="mut">Cuando esté lista, toca Analizar, Jugar o Variantes.</p></div>
+    <div class="card" data-labshow="edit analyze"><h2>Importar partida o FEN</h2>
+      <textarea id="labIo" aria-label="PGN o FEN a importar"></textarea>
+      <div class="row"><button id="labImport">Importar</button><button id="labFromGame">Traer la partida de Jugar</button></div><div id="labImported"></div></div>
+    <div class="card" data-labshow="play"><h2>Jugar desde esta posición</h2>
+      <div class="row"><select id="labColor" aria-label="Color en el laboratorio"><option value="w">Juego con blancas</option><option value="b">Juego con negras</option></select></div>
+      <div class="row"><label>ELO aprox. <b id="labEloOut"></b></label><input type="range" id="labElo" min="100" max="3600" step="50" value="1200" style="width:100%"></div>
+      <div class="row"><button id="labRestart">Reiniciar desde el original</button><button id="labContinue">Jugar desde aquí</button><button id="labResign">Abandonar</button><button id="labSaveGame">Guardar partida</button></div></div>
+    <div class="card" data-labshow="analyze tree play"><h2>Análisis</h2>
+      <div class="row" data-labshow="analyze tree"><button id="labAnalyze">Analizar posición</button><button id="labPractice">Practicar posición</button></div>
+      <div class="row"><select id="labSpeed" aria-label="Profundidad del laboratorio"><option value="400">Rápido</option><option value="1000" selected>Normal</option><option value="2500">Detallado</option></select></div>
+      <div id="labOut" style="overflow-wrap:anywhere"></div></div>
+    <div class="card" data-labshow="analyze tree play"><h2>Árbol de variantes</h2><div id="labTree"></div>
+      <div class="row" data-labshow="tree" style="margin-top:8px"><button id="labCompareBtn">Comparar jugadas desde aquí</button><button id="labDelete">Borrar rama</button></div>
+      <div id="labCompare" data-labshow="tree"></div></div>
+    <div class="card"><h2>Guardar posición</h2>
+      <div class="row"><input id="labName" placeholder="Nombre" aria-label="Nombre" style="width:100%"></div>
+      <textarea id="labNotes" placeholder="Comentarios" aria-label="Comentarios" style="font-family:inherit"></textarea>
+      <div class="row"><button id="labSavePos">Guardar en la biblioteca</button></div></div>
+    <div class="card"><h2>Biblioteca</h2><div id="labLibrary"></div></div>
   </aside>
 </main>
 <div class="modal" id="promo"><div class="card"></div></div>
@@ -579,8 +624,8 @@ function goTo(i){
 }
 
 /* ---- Dibujo ---- */
-function arrow(from,to,color,width,dashed){
-  const xy=s=>{ let x=s.charCodeAt(0)-97, y=8-+s[1]; if(flipped){ x=7-x; y=7-y; } return [x+.5,y+.5]; };
+function arrow(from,to,color,width,dashed,flip=flipped){
+  const xy=s=>{ let x=s.charCodeAt(0)-97, y=8-+s[1]; if(flip){ x=7-x; y=7-y; } return [x+.5,y+.5]; };
   const [x1,y1]=xy(from),[x2,y2]=xy(to), a=Math.atan2(y2-y1,x2-x1), h=.42;
   const bx=x2-h*Math.cos(a), by=y2-h*Math.sin(a), px=-Math.sin(a)*(width+.1), py=Math.cos(a)*(width+.1);
   return `<g class="arrow" data-from="${from}" data-to="${to}" opacity=".82"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" ${dashed?'stroke-dasharray=".22 .2"':''}/><polygon points="${x2},${y2} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${color}"/></g>`;
@@ -871,6 +916,489 @@ async function loadLocalEngine(files){
   catch(err){ engine.stopWorker(); engineError='No se pudo iniciar el motor local: '+err.message; note(engineError); render(); }
 }
 
+/* ========= 12. Laboratorio de posiciones (estado y tablero propios; no toca la partida de "Jugar") ========= */
+const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const FILES='abcdefgh';
+const lab={tab:'edit',setup:{pieces:{},turn:'w',castle:'KQkq',ep:'-'},root:null,node:null,trees:{},tool:'move',sel:null,flip:false,
+  ev:new Map(),busy:0,msg:'',practice:null,play:{color:'w',over:'',thinking:false},imported:null,token:0,confirmDelete:null,compare:null};
+
+/* ---- Posición: FEN, validación ---- */
+function setupFromFen(fen){
+  const [rows,turn='w',castle='-',ep='-']=fen.trim().split(/\s+/);
+  const r=rows.split('/'); if(r.length!==8) throw new Error('El FEN debe tener 8 filas.');
+  const pieces={};
+  r.forEach((row,i)=>{ let f=0; for(const ch of row){ if(/[1-8]/.test(ch)) f+=+ch; else { if(!/[pnbrqk]/i.test(ch)||f>7) throw new Error('FEN con caracteres o filas inválidas.'); pieces[FILES[f++]+(8-i)]={type:ch.toLowerCase(),color:ch===ch.toUpperCase()?'w':'b'}; } } if(f!==8) throw new Error('Una fila del FEN no suma 8 casillas.'); });
+  if(!/^[wb]$/.test(turn)) throw new Error('El turno del FEN debe ser w o b.');
+  return {pieces,turn,castle:castle==='-'?'':castle,ep};
+}
+function fenFromSetup(s){
+  const rows=[]; for(let r=8;r>=1;r--){ let row='',n=0; for(const f of FILES){ const p=s.pieces[f+r]; if(!p){n++;continue;} if(n){row+=n;n=0;} row+=p.color==='w'?p.type.toUpperCase():p.type; } rows.push(row+(n||'')); }
+  return `${rows.join('/')} ${s.turn} ${['K','Q','k','q'].filter(c=>s.castle.includes(c)).join('')||'-'} ${s.ep} 0 1`;
+}
+function validate(s){
+  const errors=[], at=(sq,t,c)=>s.pieces[sq]?.type===t&&s.pieces[sq]?.color===c;
+  for(const [c,name] of [['w','blancas'],['b','negras']]){
+    const mine=Object.values(s.pieces).filter(p=>p.color===c);
+    const kings=mine.filter(p=>p.type==='k').length;
+    if(kings!==1) errors.push(`Las ${name} deben tener exactamente un rey (tienen ${kings}).`);
+    if(mine.filter(p=>p.type==='p').length>8) errors.push(`Las ${name} tienen más de 8 peones.`);
+    if(mine.length>16) errors.push(`Las ${name} tienen más de 16 piezas.`);
+  }
+  for(const [sq,p] of Object.entries(s.pieces)) if(p.type==='p'&&(sq[1]==='1'||sq[1]==='8')) errors.push(`No puede haber un peón en ${sq}.`);
+  for(const [flag,k,r,c] of [['K','e1','h1','w'],['Q','e1','a1','w'],['k','e8','h8','b'],['q','e8','a8','b']])
+    if(s.castle.includes(flag)&&!(at(k,'k',c)&&at(r,'r',c))) errors.push(`Enroque ${flag==='K'||flag==='k'?'corto':'largo'} de ${c==='w'?'blancas':'negras'} imposible: el rey debe estar en ${k} y la torre en ${r}.`);
+  if(s.ep!=='-'){
+    const w=s.turn==='w', f=s.ep[0];
+    if(!/^[a-h][36]$/.test(s.ep)||s.ep[1]!==(w?'6':'3')||!at(f+(w?5:4),'p',w?'b':'w')||s.pieces[s.ep]||s.pieces[f+(w?7:2)]) errors.push(`La casilla al paso ${s.ep} no corresponde a un peón que acabe de avanzar dos casillas.`);
+  }
+  if(!errors.length){
+    try{
+      const other=new Chess(fenFromSetup({...s,turn:s.turn==='w'?'b':'w',ep:'-'}));
+      if(other.inCheck()) errors.push('El bando que no tiene el turno está en jaque: la posición es imposible.');
+      new Chess(fenFromSetup(s));
+    }catch(err){ errors.push('Chess.js rechazó la posición: '+err.message); }
+  }
+  return errors;
+}
+
+/* ---- Árbol de variantes ---- */
+const newNode=(fen,parent,move)=>({fen,parent,uci:move?.uci,san:move?.san,color:move?.color,children:[]});
+function pathTo(node){ const p=[]; for(let n=node;n.parent;n=n.parent) p.unshift(n); return p; }
+function chessAt(node){ const c=new Chess(lab.root.fen); for(const n of pathTo(node)) toMove(c,n.uci); return c; }
+function child(node,u){
+  let k=node.children.find(n=>n.uci===u); if(k) return k;
+  const c=chessAt(node), m=toMove(c,u); k=newNode(c.fen(),node,{uci:u,san:m.san,color:m.color}); node.children.push(k); return k;
+}
+const pack=n=>n.children.map(k=>[k.uci,pack(k)]);
+function unpack(node,data){ for(const [u,kids] of data){ try{ unpack(child(node,u),kids); }catch{} } }
+function labSave(){
+  if(lab.root) lab.trees[lab.root.fen]=pack(lab.root);
+  try{ localStorage.setItem('cta.lab',JSON.stringify({fen:lab.root?.fen,trees:lab.trees,imported:lab.imported,setup:lab.setup})); }catch{ lab.msg='Aviso: no se pudo guardar en este navegador (almacenamiento lleno o bloqueado).'; }
+}
+function setRoot(fen){
+  if(lab.root) lab.trees[lab.root.fen]=pack(lab.root);
+  lab.token++; lab.root=newNode(fen,null); lab.node=lab.root;
+  if(lab.trees[fen]) unpack(lab.root,lab.trees[fen]);
+  lab.practice=null; lab.play.over=''; lab.play.thinking=false; lab.sel=null; lab.compare=null; lab.msg=''; labSave();
+}
+function goNode(n){ lab.token++; lab.node=n; lab.sel=null; lab.practice=null; lab.play.over=''; lab.play.thinking=false; lab.confirmDelete=null; lab.msg=''; labRender(); if(lab.tab!=='edit') labEval(n.fen); }
+
+/* ---- Motor ---- */
+const labTime=()=>+$('labSpeed').value;
+async function labEval(fen,completeMate){
+  if(!engine.ready){ lab.msg='Sin motor: revisa la pestaña Motor.'; labRender(); return null; }
+  let e=lab.ev.get(fen);
+  if(e&&!completeMate) return e;
+  lab.busy++; labRender();
+  try{
+    if(!e){ e=await evalFen(fen,labTime(),false); lab.ev.set(fen,e); }
+    if(completeMate){
+      for(const l of e.lines){
+        if(l.score.mate===undefined||l.done) continue;
+        const c=new Chess(fen); for(const u of l.pv) toMove(c,u);
+        const limit=Math.abs(l.score.mate)*2+4;
+        while(!c.isCheckmate()&&!c.isDraw()&&l.pv.length<limit){ const r=await engine.search(c.fen(),{movetime:800}); toMove(c,r.best); l.pv.push(r.best); }
+        l.done=c.isCheckmate();
+      }
+    }
+    return e;
+  }catch(err){ lab.msg='El motor no respondió: '+err.message+'. No se muestran resultados inventados.'; return null; }
+  finally{ lab.busy--; labRender(); }
+}
+async function analyzeLab(){ const n=lab.node, token=lab.token; lab.msg=''; const e=await labEval(n.fen,true); if(e&&token===lab.token) labRender(); }
+async function engineMove(chess){
+  const cfg=levelSettings(+$('labElo').value), res=await engine.search(chess.fen(),cfg);
+  let u=pickMove(res,cfg.randomness);
+  if(cfg.blunder&&Math.random()<cfg.blunder){ const all=chess.moves({verbose:true}); u=uciOf(all[Math.floor(Math.random()*all.length)]); }
+  if(!u||u==='(none)') throw new Error('El motor no devolvió jugada');
+  return u;
+}
+
+/* ---- Jugar desde la posición ---- */
+function resultOf(c){
+  if(c.isCheckmate()) return {text:`Jaque mate. Ganan las ${c.turn()==='w'?'negras':'blancas'}.`,pgn:c.turn()==='w'?'0-1':'1-0'};
+  if(c.isDraw()) return {text:c.isStalemate()?'Tablas por ahogado.':c.isThreefoldRepetition()?'Tablas por repetición.':c.isInsufficientMaterial()?'Tablas por material insuficiente.':'Tablas.',pgn:'1/2-1/2'};
+  return null;
+}
+async function labAI(){
+  if(lab.tab!=='play'||lab.play.thinking||lab.play.over||!engine.ready) return;
+  const c=chessAt(lab.node); if(resultOf(c)||c.turn()===lab.play.color) return;
+  const token=lab.token, from=lab.node; lab.play.thinking=true; labRender();
+  try{
+    const u=await engineMove(c);
+    if(token!==lab.token) return;
+    lab.node=child(from,u); labSave(); lab.play.thinking=false; labRender(); labEval(lab.node.fen);
+  }catch(err){ if(token===lab.token) lab.msg='Error del motor: '+err.message; }
+  finally{ if(token===lab.token){ lab.play.thinking=false; labRender(); } }
+}
+function savedList(key){ try{ return JSON.parse(localStorage.getItem(key))||[]; }catch{ return []; } }
+function store(key,list){ try{ localStorage.setItem(key,JSON.stringify(list)); return true; }catch{ lab.msg='No se pudo guardar: almacenamiento lleno o bloqueado.'; return false; } }
+function pgnOfNode(node,result){
+  const [, turn,,,, num]=lab.root.fen.split(' '); let n=+num, t=turn, out='';
+  pathTo(node).forEach((m,i)=>{ if(t==='w') out+=n+'. '; else if(!i) out+=n+'... '; out+=m.san+' '; if(t==='b') n++; t=t==='w'?'b':'w'; });
+  return `[Event "Laboratorio Chess Trainer AI"]\n[SetUp "1"]\n[FEN "${lab.root.fen}"]\n[Result "${result}"]\n\n${out}${result}`;
+}
+function saveLabGame(){
+  const r=resultOf(chessAt(lab.node)), result=r?.pgn||(lab.play.over?(lab.play.color==='w'?'0-1':'1-0'):'*');
+  const list=savedList('cta.labgames'); list.unshift({id:Date.now(),date:new Date().toLocaleString('es'),fen:lab.root.fen,color:lab.play.color,pgn:pgnOfNode(lab.node,result),result});
+  if(store('cta.labgames',list)) lab.msg='Partida guardada aparte de tu partida principal.'; labRender();
+}
+
+/* ---- Entrada de jugadas y edición ---- */
+function place(sq,piece){ if(piece) lab.setup.pieces[sq]=piece; else delete lab.setup.pieces[sq]; lab.setup.ep='-'; $('labEp').value='-'; }
+async function labMove(from,to){
+  const token=lab.token;
+  const c=lab.practice?new Chess(lab.practice.chess.fen()):chessAt(lab.node);
+  const opts=c.moves({square:from,verbose:true}).filter(m=>m.to===to); lab.sel=null;
+  if(!opts.length) return labRender();
+  const promo=opts[0].promotion?await askPromotion(c.turn()):undefined;
+  if(token!==lab.token) return;
+  const u=from+to+(promo||'');
+  if(lab.practice) return labPracticeMove(u);
+  const parent=lab.node, mover=c.turn();
+  lab.node=child(parent,u); lab.token++; lab.msg=''; labSave(); labRender();
+  const t=lab.token;
+  await labEval(parent.fen); await labEval(lab.node.fen);
+  if(t===lab.token && lab.tab==='play' && mover===lab.play.color) labAI();
+}
+function canMove(){
+  if(lab.practice) return !lab.practice.busy&&!lab.practice.done;
+  if(lab.tab==='play') return !lab.play.thinking&&!lab.play.over&&chessAt(lab.node).turn()===lab.play.color;
+  return true;
+}
+
+/* ---- Juicio de una jugada del árbol ---- */
+function judge(n){
+  const a=lab.ev.get(n.parent.fen), b=lab.ev.get(n.fen); if(!a||!b) return null;
+  const sign=n.color==='w'?1:-1, best=a.lines[0]?.pv[0]===n.uci;
+  const drop=best?0:Math.max(0,winOf(sign*cpOf(a.score))-winOf(sign*cpOf(b.score)));
+  const key=best?'mejor':drop>=+$('tBlun').value?'grave':drop>=+$('tMist').value?'error':drop>=+$('tInac').value?'imprecision':drop<=2?'excelente':'buena';
+  return {a,b,drop,key,sign};
+}
+
+/* ---- Hechos de la posición ---- */
+function positionFacts(fen){
+  const c=new Chess(fen), me=c.turn(), them=me==='w'?'b':'w', name=x=>x==='w'?'blancas':'negras', tactic=[], plan=[];
+  const piecesOf=col=>{ const out=[]; for(const f of FILES) for(let r=1;r<=8;r++){ const p=c.get(f+r); if(p&&p.color===col) out.push({sq:f+r,type:p.type}); } return out; };
+  const res=resultOf(c); if(res) return {tactic:[res.text],plan:[]};
+  if(c.inCheck()) tactic.push(`Las ${name(me)} están en jaque.`);
+  const mates=c.moves({verbose:true}).filter(m=>{ c.move({from:m.from,to:m.to,promotion:m.promotion}); const x=c.isCheckmate(); c.undo(); return x; });
+  if(mates.length) tactic.push(`Mate en 1 disponible: ${mates[0].san}.`);
+  const wins=hanging(fen,them); tactic.push(wins.length?`Capturas favorables para las ${name(me)}: ${wins.map(p=>`${NAMES[p.type]} en ${p.sq}`).join(', ')}.`:`Las ${name(me)} no tienen una captura claramente ventajosa inmediata.`);
+  const trades=c.moves({verbose:true}).filter(m=>m.captured&&VAL[m.captured]===VAL[m.piece]).map(m=>m.san);
+  if(trades.length) tactic.push(`Intercambios de igual valor posibles: ${[...new Set(trades)].join(', ')}.`);
+  const th=threats(fen); if(th.length) tactic.push(`Capturas que las ${name(them)} amenazan si pudieran mover: ${th.map(p=>`${NAMES[p.type]} en ${p.sq}`).join(', ')}.`);
+  for(const col of ['w','b']){
+    const loose=piecesOf(col).filter(p=>!'kp'.includes(p.type)&&!c.isAttacked(p.sq,col));
+    if(loose.length) tactic.push(`Piezas sin defensa de las ${name(col)}: ${loose.map(p=>`${NAMES[p.type]} ${p.sq}`).join(', ')}.`);
+  }
+  const bal=material(c,'w'); plan.push(bal?`Material: ${bal>0?'blancas':'negras'} +${Math.abs(bal)}.`:'Material igualado.');
+  for(const col of ['w','b']){
+    const mine=piecesOf(col), notes=[], king=mine.find(p=>p.type==='k').sq, dir=col==='w'?1:-1;
+    const shield=[-1,0,1].filter(d=>{ const f=FILES[FILES.indexOf(king[0])+d], p=f&&c.get(f+(+king[1]+dir)); return p&&p.type==='p'&&p.color===col; }).length;
+    if(mine.length+piecesOf(col==='w'?'b':'w').length>12) notes.push(`rey en ${king} con ${shield} peón(es) delante`);
+    else notes.push('final con pocas piezas: conviene activar el rey');
+    const pw=pawnWeak(c,col); if(pw.doubled) notes.push(`${pw.doubled} peón(es) doblado(s)`); if(pw.isolated) notes.push(`${pw.isolated} peón(es) aislado(s)`);
+    const enemy=piecesOf(col==='w'?'b':'w').filter(p=>p.type==='p');
+    const passed=mine.filter(p=>p.type==='p'&&!enemy.some(q=>Math.abs(FILES.indexOf(q.sq[0])-FILES.indexOf(p.sq[0]))<=1&&(+q.sq[1]-+p.sq[1])*dir>0));
+    if(passed.length) notes.push(`peón(es) pasado(s) en ${passed.map(p=>p.sq).join(', ')}: apóyalos y avánzalos con cuidado`);
+    if(mine.filter(p=>p.type==='b').length>=2) notes.push('pareja de alfiles');
+    for(const r of mine.filter(p=>p.type==='r')) if(!['w','b'].some(x=>piecesOf(x).some(p=>p.type==='p'&&p.sq[0]===r.sq[0]))) notes.push(`torre en columna abierta ${r.sq[0]}`);
+    plan.push(`${col==='w'?'Blancas':'Negras'}: ${notes.join('; ')}. Controlan ${['d4','e4','d5','e5'].filter(s=>c.isAttacked(s,col)).length} de 4 casillas centrales.`);
+  }
+  return {tactic,plan};
+}
+
+/* ---- Práctica ---- */
+async function startPractice(){
+  const n=lab.node, token=lab.token; const e=await labEval(n.fen,true);
+  if(!e||token!==lab.token||!e.lines.length) return;
+  lab.tab='analyze';
+  lab.practice={fen:n.fen,moves:e.lines[0].pv.slice(0,e.lines[0].score.mate!==undefined?99:9),score:e.lines[0].score,step:0,chess:new Chess(n.fen),color:new Chess(n.fen).turn(),msg:'Encuentra la mejor jugada.',busy:false,done:false};
+  labRender();
+}
+async function labPracticeMove(u){
+  const p=lab.practice, fen=p.chess.fen(), tried=new Chess(fen), m=toMove(tried,u);
+  if(u===p.moves[p.step]||tried.isCheckmate()){
+    p.chess=tried; p.msg=`✓ ${describeMove(fen,u).san}: ${describeMove(fen,u).text}`;
+    p.step++; if(u!==p.moves[p.step-1]||p.step>=p.moves.length){ p.done=true; p.msg+=' Secuencia completada.'; return labRender(); }
+    p.busy=true; labRender();
+    setTimeout(()=>{ if(lab.practice!==p) return; const d=describeMove(p.chess.fen(),p.moves[p.step]); toMove(p.chess,p.moves[p.step]); p.step++; p.busy=false; p.msg+=` El rival responde ${d.san}.`; if(p.step>=p.moves.length){ p.done=true; p.msg+=' Secuencia completada.'; } labRender(); },800);
+    return;
+  }
+  p.busy=true; p.msg=`Comprobando ${m.san}…`; labRender();
+  const now=await labEval(fen), after=await labEval(tried.fen());
+  if(lab.practice!==p) return;
+  p.busy=false;
+  if(!now||!after){ p.msg='No se pudo comprobar con el motor. Inténtalo de nuevo.'; return labRender(); }
+  const sign=p.color==='w'?1:-1, drop=Math.max(0,winOf(sign*cpOf(now.score))-winOf(sign*cpOf(after.score)));
+  const best=line(fen,[p.moves[p.step]]).moves[0].san, reply=after.lines[0]?line(tried.fen(),after.lines[0].pv,6).text:'';
+  p.msg=`✗ ${m.san}: ${now.score.mate*sign>0&&!(after.score.mate*sign>0)?'deja escapar el mate forzado':drop<=2?'también es buena, pero el motor prefiere otra':`tu probabilidad estimada baja ${Math.round(drop)} puntos`}.`
+    +(reply?` El rival puede seguir con ${reply}.`:'')+` La alternativa recomendada era ${best}. Inténtalo otra vez.`;
+  labRender();
+}
+
+/* ---- Dibujo ---- */
+function labPiece(sq){
+  if(lab.tab==='edit') return lab.setup.pieces[sq];
+  return lab.board.get(sq);
+}
+function labRender(){
+  if(!lab.root) return;
+  const tab=lab.tab, p=lab.practice;
+  lab.board=p?p.chess:chessAt(lab.node);
+  const board=$('labBoard'); board.innerHTML='';
+  const legal=tab!=='edit'&&lab.sel?lab.board.moves({square:lab.sel,verbose:true}):[];
+  const sqs=[]; for(let r=8;r>=1;r--) for(const f of FILES) sqs.push(f+r); if(lab.flip) sqs.reverse();
+  const last=tab!=='edit'&&!p?lab.node:null;
+  sqs.forEach((sq,i)=>{
+    const d=el('div','','sq '+((sq.charCodeAt(0)-97+ +sq[1])%2?'d':'l')); d.dataset.lsq=sq;
+    const pc=labPiece(sq);
+    if(pc) d.innerHTML=`<span class="pc ${pc.color}">${GLYPH[pc.type]}\uFE0E</span>`;
+    if(lab.sel===sq) d.classList.add('sel');
+    if(last?.uci&&(last.uci.startsWith(sq)||last.uci.slice(2,4)===sq)) d.classList.add('last');
+    const mv=legal.find(m=>m.to===sq); if(mv){ d.classList.add('legal'); if(mv.captured) d.classList.add('cap'); }
+    if(tab!=='edit'&&pc?.type==='k'&&pc.color===lab.board.turn()&&lab.board.inCheck()) d.classList.add('check');
+    if(i%8===0) d.append(el('span',sq[1],'coord r')); if(i>=56) d.append(el('span',sq[0],'coord f'));
+    board.append(d);
+  });
+  const e=tab==='edit'||p?null:lab.ev.get(lab.node.fen);
+  $('labArrows').innerHTML=e&&(tab==='analyze'||tab==='tree')?e.lines.map((l,i)=>[l,i]).reverse().map(([l,i])=>arrow(l.pv[0].slice(0,2),l.pv[0].slice(2,4),ARROWS[i],i?.11:.18,false,lab.flip)).join(''):'';
+  $('labFill').style.height=(e?winOf(cpOf(e.score)):50)+'%'; $('labBar').classList.toggle('flip',lab.flip); $('labBarText').textContent=e?label(e.score,true):'–';
+  document.querySelectorAll('#labTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  document.querySelectorAll('[data-labshow]').forEach(x=>x.hidden=!x.dataset.labshow.split(' ').includes(tab));
+  $('labNav').hidden=tab==='edit'||!!p;
+  $('labBack').disabled=$('labFirst').disabled=!lab.node.parent; $('labFwd').disabled=!lab.node.children.length;
+  const res=tab==='edit'?null:resultOf(lab.board);
+  $('labStatus').textContent=tab==='edit'?`Editando · juegan ${lab.setup.turn==='w'?'blancas':'negras'}`:lab.play.over&&tab==='play'?lab.play.over:res?res.text:lab.play.thinking?'La IA está pensando…':lab.busy?'El motor está calculando…':`${p?'Práctica':'Juegan'} ${lab.board.turn()==='w'?'blancas':'negras'}`;
+  $('labMsg').textContent=lab.msg;
+  renderPalette(); renderLabOut(e); renderTree(); renderLibrary(); renderImported();
+}
+function renderPalette(){
+  const box=$('labPalette'); box.innerHTML='';
+  const items=[['move','✋ Mover'],['erase','🗑 Borrar']]; for(const c of ['w','b']) for(const t of 'kqrbnp') items.push([c+t,GLYPH[t]+'\uFE0E']);
+  for(const [k,text] of items){
+    const b=button(text,()=>{ lab.tool=k; lab.sel=null; labRender(); }); b.dataset.tool=k;
+    if(k.length===2){ b.className='pal pc '+k[0]; b.setAttribute('aria-label',`${NAMES[k[1]]} ${k[0]==='w'?'blanco':'negro'}`); }
+    if(lab.tool===k) b.classList.add('on'); box.append(b);
+  }
+}
+function lineRows(box,fen,lines){
+  lines.forEach((l,i)=>{
+    const d=el('p',`${i+1}. ${label(l.score)}${l.score.mate!==undefined?` · mate en ${Math.abs(l.score.mate)}`:''} — ${line(fen,l.pv,99).text}`);
+    d.style.borderLeft=`4px solid ${ARROWS[i]}`; d.style.paddingLeft='8px';
+    box.append(d,row(button('Añadir al árbol y ver',()=>{ const from=lab.node; let n=from; for(const u of l.pv) n=child(n,u); labSave(); lab.tab='tree'; goNode(child(from,l.pv[0])); })));
+  });
+}
+function renderLabOut(e){
+  const box=$('labOut'); box.innerHTML=''; const p=lab.practice;
+  if(lab.tab==='edit') return;
+  if(p){
+    box.append(el('h3','Practicar posición'),el('p',p.msg));
+    box.append(row(button('Reiniciar',()=>{ p.chess=new Chess(p.fen); p.step=0; p.done=false; p.msg='Encuentra la mejor jugada.'; lab.sel=null; labRender(); },p.busy),
+      button('Ver solución',()=>{ p.msg='Solución: '+line(p.fen,p.moves,99).text; labRender(); },p.busy),button('Salir de la práctica',()=>{ lab.practice=null; labRender(); })));
+    return;
+  }
+  const n=lab.node;
+  if(n.parent){
+    const j=judge(n);
+    if(j){
+      const h=el('p',`${n.san}: ${CATS[j.key][0]} · evaluación ${label(j.a.score)} → ${label(j.b.score)}`); h.style.color=CATS[j.key][2]; box.append(h);
+      if(lab.tab!=='play') box.append(el('p',describeMove(n.parent.fen,n.uci).text,'why'));
+    }
+  }
+  if(lab.tab==='play') return;
+  if(!e){ box.append(el('p',lab.busy?'Calculando…':'Pulsa «Analizar posición».','mut')); return; }
+  const w=winOf(cpOf(e.score));
+  box.append(el('p',`Evaluación: ${label(e.score)} · ${w>55?'ventaja de las blancas':w<45?'ventaja de las negras':'posición equilibrada'}`));
+  if(e.lines.length){ box.append(el('h3',n.parent?'Respuestas y contraposiciones':'Mejores jugadas')); lineRows(box,n.fen,e.lines); }
+  const f=positionFacts(n.fen);
+  box.append(el('h3','Táctica'),...f.tactic.map(t=>el('p',t)));
+  if(f.plan.length) box.append(el('h3','Estrategia'),...f.plan.map(t=>el('p',t)));
+}
+function renderTree(){
+  const box=$('labTree'); box.innerHTML=''; if(lab.tab==='edit'||lab.practice) return;
+  if(!lab.root.children.length){ box.append(el('p','Mueve cualquier pieza: cada continuación distinta crea una rama y no borra las anteriores.','mut')); return; }
+  const chip=n=>{ const [, turn,,,, num]=n.parent.fen.split(' '); const b=button(`${turn==='w'?num+'. ':num+'… '}${n.san}`,()=>goNode(n)); b.className='chip'; if(n===lab.node) b.classList.add('on'); const j=judge(n); if(j) b.style.color=CATS[j.key][2]; return b; };
+  const walk=(node,holder)=>{
+    let cur=node; const seq=el('div','','seq'); holder.append(seq);
+    while(cur){ seq.append(chip(cur)); if(cur.children.length!==1) break; cur=cur.children[0]; }
+    if(cur?.children.length>1){ const sub=el('div','','branch'); holder.append(sub); for(const k of cur.children){ const d=el('div',''); sub.append(d); walk(k,d); } }
+  };
+  lab.root.children.forEach(k=>{ const d=el('div','','branch'); box.append(d); walk(k,d); });
+}
+async function compareBranches(){
+  const base=lab.node, token=lab.token;
+  if(base.children.length<2){ lab.compare={base,note:'Crea al menos dos jugadas distintas desde esta posición para compararlas.'}; return renderCompare(); }
+  lab.compare={base,note:'Comparando…'}; renderCompare();
+  if(!await labEval(base.fen)) return;
+  for(const k of base.children){ if(!await labEval(k.fen,true)) return; }
+  if(token!==lab.token) return;
+  lab.compare={base}; labRender();
+}
+function renderCompare(){
+  const box=$('labCompare'); box.innerHTML=''; const cmp=lab.compare;
+  if(!cmp||cmp.base!==lab.node) return;
+  if(cmp.note) return void box.append(el('p',cmp.note,'mut'));
+  const rows=cmp.base.children.map(k=>({k,j:judge(k)})).filter(x=>x.j).sort((a,b)=>a.j.drop-b.j.drop||b.j.sign*(cpOf(b.j.b.score)-cpOf(a.j.b.score)));
+  const best=rows[0];
+  rows.forEach(({k,j},i)=>{
+    const reply=j.b.lines[0], h=el('h3',`${i+1}. ${k.san} · ${CATS[j.key][0]}`); h.style.color=CATS[j.key][2]; box.append(h);
+    const before=winOf(j.sign*cpOf(j.a.score)), now=winOf(j.sign*cpOf(j.b.score));
+    box.append(el('p',`Evaluación ${label(j.b.score)} · probabilidad estimada para quien mueve: ${Math.round(before)} → ${Math.round(now)}.`));
+    if(reply) box.append(el('p',`Mejor respuesta: ${line(k.fen,reply.pv,8).text}`));
+    const why=[];
+    if(j.b.score.mate!==undefined&&!j.b.score.result) why.push(j.sign*j.b.score.mate>0?`conduce a mate a tu favor en ${Math.abs(j.b.score.mate)}`:`permite al rival dar mate en ${Math.abs(j.b.score.mate)}`);
+    const loose=hanging(k.fen,k.color); if(loose.length) why.push(`deja vulnerable ${NAMES[loose[0].type]} en ${loose[0].sq}`);
+    if(reply&&reply.pv.length>=2){ const net=material(line(k.fen,reply.pv,6-((6-Math.min(6,reply.pv.length))%2)).end,k.color)-material(new Chess(cmp.base.fen),k.color); if(net) why.push(`en la línea del motor el material queda en ${net>0?'+':''}${net}`); }
+    if(i) why.push(`vale ${Math.max(0,Math.round(winOf(best.j.sign*cpOf(best.j.b.score))-now))} puntos menos que ${best.k.san}`); else why.push('es la mejor de las ramas comparadas');
+    box.append(el('p','Por qué: '+why.join('; ')+'.','why'));
+  });
+}
+function renderLibrary(){
+  renderCompare();
+  const box=$('labLibrary'); box.innerHTML='';
+  const list=savedList('cta.positions');
+  if(!list.length) box.append(el('p','Aún no hay posiciones guardadas.','mut'));
+  for(const s of list){
+    const d=el('div','','saved'); d.append(el('b',s.name),el('p',`${s.date}${s.eval?' · '+s.eval:''}`,'mut'));
+    if(s.best) d.append(el('p','Mejor variante: '+s.best)); if(s.notes) d.append(el('p',s.notes));
+    d.append(row(button('Abrir',()=>{ if(s.tree) lab.trees[s.fen]=s.tree; setRoot(s.fen); lab.setup=setupFromFen(s.fen); syncConfig(); lab.tab='analyze'; labRender(); labEval(s.fen); }),
+      button(lab.confirmDelete===s.id?'Confirmar borrado':'Borrar',()=>{ if(lab.confirmDelete!==s.id){ lab.confirmDelete=s.id; return labRender(); } store('cta.positions',savedList('cta.positions').filter(x=>x.id!==s.id)); labRender(); })));
+    box.append(d);
+  }
+  for(const g of savedList('cta.labgames')){
+    const d=el('div','','saved'); d.append(el('b',`Partida ${g.result}`),el('p',g.date,'mut'),row(button('Cargar PGN',()=>{ $('labIo').value=g.pgn; importLab(); })));
+    box.append(d);
+  }
+}
+async function savePosition(){
+  let fen=lab.node.fen, tree;
+  if(lab.tab==='edit'){ const errors=validate(lab.setup); if(errors.length){ lab.msg=errors.join(' '); return labRender(); } fen=fenFromSetup(lab.setup); tree=lab.trees[fen]; }
+  else if(lab.node===lab.root) tree=pack(lab.root);
+  const e=engine.ready?await labEval(fen):null;
+  const list=savedList('cta.positions');
+  list.unshift({id:Date.now(),name:$('labName').value.trim()||`Posición ${list.length+1}`,date:new Date().toLocaleString('es'),fen,notes:$('labNotes').value.trim(),
+    eval:e?label(e.score):'',best:e?.lines[0]?line(fen,e.lines[0].pv,99).text:'',tree});
+  if(store('cta.positions',list)){ lab.msg=e?'Posición guardada.':'Posición guardada sin evaluación (el motor no respondió).'; $('labName').value=$('labNotes').value=''; }
+  labRender();
+}
+
+/* ---- Importar ---- */
+function importLab(){
+  const text=$('labIo').value.trim(); if(!text) return;
+  try{
+    if(/^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+(\s|$)/i.test(text)){
+      const s=setupFromFen(text), errors=validate(s); if(errors.length) throw new Error(errors.join(' '));
+      lab.setup=s; syncConfig(); setRoot(fenFromSetup(s)); lab.msg='FEN cargado.';
+    }else{
+      const c=new Chess(); c.loadPgn(text); const moves=c.history({verbose:true}).map(uciOf);
+      if(!moves.length) throw new Error('El PGN no contiene jugadas.');
+      lab.imported={start:c.getHeaders?.().FEN||START_FEN,moves};
+      lab.msg=`PGN cargado: ${moves.length} jugadas. Toca una para reconstruir esa posición.`; labSave();
+    }
+  }catch(err){ lab.msg='No se pudo importar: '+err.message; }
+  labRender();
+}
+function openImported(ply){
+  const c=new Chess(lab.imported.start); for(const u of lab.imported.moves.slice(0,ply)) toMove(c,u);
+  lab.setup=setupFromFen(c.fen()); syncConfig(); setRoot(c.fen()); lab.tab='analyze'; lab.msg=`Copia de la posición tras ${ply} jugada(s). La partida importada no cambia.`; labRender(); labEval(c.fen());
+}
+function renderImported(){
+  const box=$('labImported'); box.innerHTML=''; if(!lab.imported) return;
+  const c=new Chess(lab.imported.start); const wrap=row(button('Inicio',()=>openImported(0)));
+  lab.imported.moves.forEach((u,i)=>{ const [, turn,,,, num]=c.fen().split(' '); const m=toMove(c,u); const b=button(`${turn==='w'?num+'. ':''}${m.san}`,()=>openImported(i+1)); b.className='chip'; wrap.append(b); });
+  box.append(wrap);
+}
+function syncConfig(){
+  $('labTurn').value=lab.setup.turn; $('labEp').value=lab.setup.ep;
+  for(const c of 'KQkq') $('castle'+c).checked=lab.setup.castle.includes(c);
+  $('labFen').value=fenFromSetup(lab.setup);
+}
+function setTab(tab){
+  if(tab!=='edit'&&lab.tab==='edit'){
+    const errors=validate(lab.setup);
+    if(errors.length){ lab.msg=errors.join(' '); return labRender(); }
+    const fen=fenFromSetup(lab.setup); if(fen!==lab.root.fen) setRoot(fen);
+  }
+  lab.tab=tab; lab.token++; lab.sel=null; lab.practice=null; lab.play.thinking=false; lab.msg=''; labRender();
+  if(tab!=='edit') labEval(lab.node.fen).then(()=>{ if(lab.tab==='play') labAI(); });
+}
+
+/* ---- Inicio y eventos ---- */
+function labInit(){
+  let saved; try{ saved=JSON.parse(localStorage.getItem('cta.lab')); }catch{}
+  lab.trees=saved?.trees||{}; lab.imported=saved?.imported||null;
+  lab.setup=saved?.setup||setupFromFen(START_FEN);
+  lab.root=newNode(saved?.fen||START_FEN,null); lab.node=lab.root;
+  try{ if(lab.trees[lab.root.fen]) unpack(lab.root,lab.trees[lab.root.fen]); }catch{ lab.root=newNode(START_FEN,null); lab.node=lab.root; }
+  const eps=['-']; for(const r of [6,3]) for(const f of FILES) eps.push(f+r);
+  $('labEp').append(...eps.map(v=>{ const o=el('option',v==='-'?'Sin captura al paso':v); o.value=v; return o; }));
+  syncConfig();
+  const changed=()=>{ $('labFen').value=fenFromSetup(lab.setup); lab.msg=validate(lab.setup).join(' '); labRender(); };
+  $('labTurn').onchange=()=>{ lab.setup.turn=$('labTurn').value; lab.setup.ep='-'; $('labEp').value='-'; changed(); };
+  $('labEp').onchange=()=>{ lab.setup.ep=$('labEp').value; changed(); };
+  for(const c of 'KQkq') $('castle'+c).onchange=()=>{ lab.setup.castle=[...'KQkq'].filter(x=>$('castle'+x).checked).join(''); changed(); };
+  $('labClear').onclick=()=>{ lab.setup={pieces:{},turn:lab.setup.turn,castle:'',ep:'-'}; syncConfig(); lab.msg='Tablero vacío.'; labRender(); };
+  $('labInitial').onclick=()=>{ lab.setup=setupFromFen(START_FEN); syncConfig(); lab.msg=''; labRender(); };
+  $('labLoadFen').onclick=()=>{ try{ lab.setup=setupFromFen($('labFen').value); syncConfig(); lab.msg=validate(lab.setup).join(' ')||'Posición válida.'; }catch(err){ lab.msg=err.message; } labRender(); };
+  $('labFromGame').onclick=()=>{
+    if(!history().length){ lab.msg='La pestaña Jugar no tiene jugadas todavía.'; return labRender(); }
+    lab.imported={start:startFen,moves:history().map(uciOf)}; labSave(); lab.msg='Copié la partida de Jugar. Toca una jugada.'; labRender();
+  };
+  $('labImport').onclick=importLab;
+  $('labAnalyze').onclick=analyzeLab; $('labPractice').onclick=startPractice; $('labCompareBtn').onclick=compareBranches;
+  $('labDelete').onclick=()=>{
+    const n=lab.node; if(!n.parent){ lab.msg='Elige primero la jugada de la rama que quieres borrar.'; return labRender(); }
+    if(lab.confirmDelete!==n){ lab.confirmDelete=n; lab.msg=`Pulsa otra vez para borrar la rama que empieza en ${n.san}.`; return labRender(); }
+    n.parent.children=n.parent.children.filter(x=>x!==n); goNode(n.parent); labSave();
+  };
+  $('labColor').onchange=()=>{ lab.play.color=$('labColor').value; lab.flip=lab.play.color==='b'; lab.token++; lab.play.thinking=false; labRender(); labAI(); };
+  $('labElo').oninput=()=>{ $('labEloOut').textContent=$('labElo').value+' · '+levelName(+$('labElo').value); };
+  $('labElo').oninput();
+  $('labRestart').onclick=()=>{ goNode(lab.root); labAI(); };
+  $('labResign').onclick=()=>{ if(resultOf(chessAt(lab.node))) return; lab.token++; lab.play.thinking=false; lab.play.over=`Abandonaste. Ganan las ${lab.play.color==='w'?'negras':'blancas'}.`; labRender(); };
+  $('labContinue').onclick=()=>{ lab.play.over=''; labRender(); labAI(); };
+  $('labSaveGame').onclick=saveLabGame; $('labSavePos').onclick=savePosition;
+  $('labFlip').onclick=()=>{ lab.flip=!lab.flip; labRender(); };
+  $('labFirst').onclick=()=>goNode(lab.root); $('labBack').onclick=()=>goNode(lab.node.parent); $('labFwd').onclick=()=>goNode(lab.node.children[0]);
+  document.querySelectorAll('#labTabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+  let drag=null;
+  const squareAt=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-lsq]')?.dataset.lsq;
+  const down=e=>{
+    const sq=e.target.closest('[data-lsq]')?.dataset.lsq, tool=e.target.closest('#labPalette [data-tool]')?.dataset.tool;
+    if(lab.tab==='edit'){
+      if(tool&&tool.length===2){ drag={piece:{color:tool[0],type:tool[1]},x:e.clientX,y:e.clientY}; return; }
+      if(!sq) return; e.preventDefault();
+      if(lab.tool==='erase'){ place(sq,null); }
+      else if(lab.tool.length===2){ place(sq,{color:lab.tool[0],type:lab.tool[1]}); }
+      else if(lab.setup.pieces[sq]){ drag={from:sq,piece:lab.setup.pieces[sq],x:e.clientX,y:e.clientY}; lab.sel=sq; }
+      else if(lab.sel&&lab.setup.pieces[lab.sel]){ const p=lab.setup.pieces[lab.sel]; place(lab.sel,null); place(sq,p); lab.sel=null; }
+      $('labFen').value=fenFromSetup(lab.setup); lab.msg=''; return labRender();
+    }
+    if(!sq||!canMove()) return; e.preventDefault();
+    const pc=lab.board.get(sq);
+    if(lab.sel&&lab.sel!==sq&&(!pc||pc.color!==lab.board.turn())) return void labMove(lab.sel,sq);
+    if(pc&&pc.color===lab.board.turn()){ drag={from:sq,piece:pc,x:e.clientX,y:e.clientY}; lab.sel=sq; } else lab.sel=null;
+    labRender();
+  };
+  $('labBoard').addEventListener('pointerdown',down); $('labPalette').addEventListener('pointerdown',down);
+  window.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    if(!drag.ghost){ if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return; drag.ghost=el('span',GLYPH[drag.piece.type]+'\uFE0E','pc ghost '+drag.piece.color); drag.ghost.style.fontSize=$('labBoard').clientWidth*0.105+'px'; document.body.append(drag.ghost); }
+    drag.ghost.style.left=e.clientX+'px'; drag.ghost.style.top=e.clientY+'px';
+  });
+  const up=e=>{
+    if(!drag) return; const d=drag; drag=null; if(!d.ghost) return; d.ghost.remove();
+    if(e.type==='pointercancel') return;
+    const to=squareAt(e.clientX,e.clientY);
+    if(lab.tab==='edit'){ if(d.from) place(d.from,null); if(to) place(to,d.piece); lab.sel=null; $('labFen').value=fenFromSetup(lab.setup); labRender(); }
+    else if(to&&to!==d.from) labMove(d.from,to);
+  };
+  window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up);
+}
+
 /* ========= 11. Arranque ========= */
 for(const url of CHESS_URLS){ try{ ({Chess}=await import(url)); break; }catch(err){ console.warn(err); note(`No se cargó Chess.js desde ${url}: ${err.message}`); } }
 if(!Chess){
@@ -897,9 +1425,11 @@ if(!Chess){
   $('files').onchange=e=>loadLocalEngine(e.target.files);
   document.querySelectorAll('nav [data-page]').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('nav [data-page]').forEach(x=>x.classList.toggle('on',x===b));
-    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('act',p.id==='p-'+b.dataset.page));
+    const isLab=b.dataset.page==='lab';
+    $('labCol').hidden=$('labPanel').hidden=!isLab; $('playBoardCol').hidden=$('playPanel').hidden=isLab;
+    if(isLab) labRender(); else document.querySelectorAll('.page').forEach(p=>p.classList.toggle('act',p.id==='p-'+b.dataset.page));
   });
-  showLevel(); render(); loadEngine();
+  showLevel(); render(); labInit(); loadEngine();
 }
 </script>
 </body>
