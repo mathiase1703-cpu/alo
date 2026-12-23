@@ -49,6 +49,7 @@ button.on{border-color:var(--acc);color:var(--acc)}
 #detail p{margin-top:6px;overflow-wrap:anywhere}#detail h3{font-size:18px}
 #navRow button{min-height:44px;min-width:44px}
 #moves button{padding:6px;text-align:left;min-height:36px}#moves button.on{background:#34412c}
+[hidden]{display:none!important}
 .page{display:none}.page.act{display:contents}
 textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font:12px monospace}
 @media(max-width:900px){main{grid-template-columns:minmax(0,600px)}}
@@ -93,8 +94,8 @@ textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:
           <select id="mode" aria-label="Modo"><option value="game">Contra la IA</option><option value="free">Tablero libre (2 jugadores)</option></select>
         </div>
         <div class="row">
-          <label>ELO aprox. <b id="eloOut">1200</b></label>
-          <input type="range" id="elo" min="500" max="3000" step="100" value="1200" style="flex:1">
+          <label>ELO aprox. <b id="eloOut">1200</b></label><span id="eloName" class="mut"></span>
+          <input type="range" id="elo" min="100" max="3600" step="50" value="1200" style="flex:1">
         </div>
         <div class="row">
           <button id="newBtn">Nueva partida</button>
@@ -135,7 +136,7 @@ textarea{width:100%;min-height:70px;background:#12151a;color:var(--text);border:
       </div>
       <div class="card">
         <h2>Sobre la dificultad</h2>
-        <p class="mut">El ELO es una aproximación y no equivale al de Chess.com ni Lichess. Desde 1400 usa UCI_Elo. Por debajo (y con el motor de respaldo) se limita Skill Level y profundidad, y en niveles bajos se elige a veces una jugada candidata peor.</p>
+        <p class="mut">El ELO es una aproximación y no equivale al de Chess.com ni Lichess. Por encima de 3150 el motor juega sin límite y solo cambia su tiempo de cálculo (1 a 5 s); no garantiza 3600. Desde 1400 usa UCI_Elo. Por debajo (y con el motor de respaldo) se limita Skill Level y profundidad, y en niveles bajos se elige a veces una jugada candidata peor.</p>
       </div>
       </div>
     </div>
@@ -232,7 +233,8 @@ function outcome(){
   return null;
 }
 const vsAI = () => $('mode').value==='game';
-const humanTurn = () => view===null && !outcome() && !thinking && (!vsAI() || game.turn()===$('color').value);
+const humanTurn = () => variant ? variant.mode==='practice' && !variant.busy && !variant.done && variant.chess.turn()===variant.color
+  : view===null && !outcome() && !thinking && (!vsAI() || game.turn()===$('color').value);
 
 /* ========= 5. Tablero ========= */
 function squares(){
@@ -243,15 +245,15 @@ function squares(){
 function render(){
   const board=$('board'); board.innerHTML='';
   const shown = shownGame();
-  const last = history()[shownPly()-1];
-  const legal = selected ? game.moves({square:selected,verbose:true}) : [];
+  const last = variant ? variant.chess.history({verbose:true}).at(-1) : history()[shownPly()-1];
+  const legal = selected ? activeGame().moves({square:selected,verbose:true}) : [];
   squares().forEach((sq,i) => {
     const file=sq.charCodeAt(0)-97, rank=+sq[1];
     const el=document.createElement('div');
     el.className='sq '+((file+rank)%2 ? 'd':'l'); el.dataset.sq=sq;
     const p=shown.get(sq);
     if (last && (last.from===sq||last.to===sq)) el.classList.add('last');
-    if (selected===sq) el.classList.add('sel');
+    if (selected===sq || (variant?.hint && variant.moves[variant.step]?.startsWith(sq))) el.classList.add('sel');
     const mv=legal.find(m=>m.to===sq);
     if (mv) { el.classList.add('legal'); if(mv.captured) el.classList.add('cap'); }
     if (p && p.type==='k' && p.color===shown.turn() && shown.inCheck()) el.classList.add('check');
@@ -265,7 +267,7 @@ function render(){
 }
 function renderPanel(){
   const end=outcome();
-  $('status').textContent = view!==null ? `Revisando ${after?'después':'antes'} de la jugada ${view+1} de ${history().length}` : end || `${thinking?'La IA está pensando…':'Turno de las '+(game.turn()==='w'?'blancas':'negras')}${game.inCheck()?' · ¡Jaque!':''}`;
+  $('status').textContent = variant ? `Variante (tu partida no cambia) · turno de las ${variant.chess.turn()==='w'?'blancas':'negras'}` : view!==null ? `Revisando ${after?'después':'antes'} de la jugada ${view+1} de ${history().length}` : end || `${thinking?'La IA está pensando…':'Turno de las '+(game.turn()==='w'?'blancas':'negras')}${game.inCheck()?' · ¡Jaque!':''}`;
   $('engineState').textContent = engine.ready ? `Motor: ${engine.name||'UCI'}` : (engineError || 'Motor: cargando…');
   const h=game.history({verbose:true}); const box=$('moves'); box.innerHTML='';
   let [ , turn, , , , num] = startFen.split(' '); num=+num;
@@ -275,7 +277,7 @@ function renderPanel(){
     const r=records[i], b=el('button',m.san+(r?' '+CATS[r.cat][1]:''));
     if(r){ b.style.color=CATS[r.cat][2]; b.title=CATS[r.cat][0]; }
     if(view===i) b.className='on';
-    b.onclick=()=>{ after=!records[i]; view=i; selected=null; $('lines').textContent=''; render(); };
+    b.onclick=()=>{ variant=null; after=!records[i]; view=i; selected=null; $('lines').textContent=''; render(); };
     box.append(b); if(m.color==='b') num++;
   });
   const active=box.querySelector('.on'); box.scrollTop = active ? Math.max(0,active.offsetTop-box.offsetTop-80) : box.scrollHeight;
@@ -285,7 +287,7 @@ function renderPanel(){
   $('undoBtn').disabled = !h.length || (vsAI() && !h.some(m=>m.color===$('color').value));
   $('resignBtn').disabled = !vsAI() || !!end;
   $('analyzeBtn').disabled = !canAnalyzeShown();
-  $('gameBtn').disabled = !h.length || !engine.ready || thinking || analyzing!==null || (vsAI() && !end);
+  $('gameBtn').disabled = !h.length || !engine.ready || thinking || analyzing!==null || !!variant || (vsAI() && !end);
 }
 
 /* ========= 6. Entrada: clic y arrastre con Pointer Events ========= */
@@ -293,9 +295,9 @@ let drag=null;
 $('board').addEventListener('pointerdown', e => {
   const el=e.target.closest('.sq'); if(!el||!humanTurn()) return;
   e.preventDefault();
-  const sq=el.dataset.sq, p=game.get(sq);
-  if (selected && selected!==sq && (!p || p.color!==game.turn())) return void tryMove(selected,sq);
-  if (p && p.color===game.turn()) {
+  const sq=el.dataset.sq, p=activeGame().get(sq);
+  if (selected && selected!==sq && (!p || p.color!==activeGame().turn())) return void tryMove(selected,sq);
+  if (p && p.color===activeGame().turn()) {
     const wasSelected = selected===sq;
     selected=sq; render();
     drag={from:sq,x:e.clientX,y:e.clientY,p,ghost:null,wasSelected};
@@ -333,12 +335,14 @@ function askPromotion(color){
   });
 }
 async function tryMove(from,to){
-  const options=game.moves({square:from,verbose:true}).filter(m=>m.to===to);
+  const board=activeGame(), v=variant;
+  const options=board.moves({square:from,verbose:true}).filter(m=>m.to===to);
   selected=null;
   if(!options.length) return render();
   const gen=generation;
-  const promotion = options[0].promotion ? await askPromotion(game.turn()) : undefined;
-  if(gen!==generation) return;
+  const promotion = options[0].promotion ? await askPromotion(board.turn()) : undefined;
+  if(gen!==generation || v!==variant) return;
+  if(v) return practiceMove(from,to,promotion);
   game.move({from,to,promotion});
   afterMove();
 }
@@ -347,7 +351,13 @@ function afterMove(){
 }
 
 /* ========= 7. Turno de la IA ========= */
+const levelName=e=>e<500?'Primeros pasos':e<900?'Principiante':e<1400?'Aficionado':e<1900?'Intermedio':e<2400?'Avanzado':e<2850?'Maestro':e<=3150?'Élite':e<3600?'Sin límite':'Máximo';
+function showLevel(){ $('eloOut').textContent=$('elo').value; $('eloName').textContent=levelName(+$('elo').value); }
 function levelSettings(elo){
+  // Por encima del tope de UCI_Elo: fuerza completa, con más tiempo cuanto más alto el nivel
+  if (elo>3150) return {skill:20, movetime:1000+Math.round((elo-3150)/450*4000)};
+  // Por debajo de 500: además, algunas jugadas legales al azar
+  if (elo<500) return {skill:0, depth:1, multipv:6, randomness:1, blunder:(500-elo)/400*0.7};
   const hasElo = engine.options.has('UCI_Elo');
   if (hasElo && elo>=1400) return {elo, movetime:700, multipv:1};
   if (elo>=1400) return {skill:Math.min(20,Math.round((elo-1400)/80)), depth:Math.min(15,6+Math.round((elo-1400)/180))};
@@ -366,7 +376,11 @@ async function aiTurn(){
     const cfg=levelSettings(+$('elo').value);
     const res=await engine.search(game.fen(),cfg);
     if(gen!==generation) return;
-    const uci=pickMove(res,cfg.randomness);
+    let uci=pickMove(res,cfg.randomness);
+    if(cfg.blunder && Math.random()<cfg.blunder){
+      const all=game.moves({verbose:true}); const m=all[Math.floor(Math.random()*all.length)];
+      uci=m.from+m.to+(m.promotion||'');
+    }
     if(!uci || uci==='(none)') throw new Error('El motor no devolvió jugada');
     game.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
     generation++; save();
@@ -382,11 +396,11 @@ const ARROWS=['#2fa84f','#2f7fe0','#e8912d'];
 let view=null, after=false, records=[], positions=[], analyzing=null, report='';
 const cache=new Map(); // FEN -> evaluación real del motor
 
-function clearAnalysis(){ view=null; records=[]; positions=[]; cache.clear(); analyzing=null; report=''; $('lines').textContent=''; }
+function clearAnalysis(){ variant=null; view=null; records=[]; positions=[]; cache.clear(); analyzing=null; report=''; $('lines').textContent=''; }
 function history(){ return game.history({verbose:true}); }
 function fenAt(ply){ const c=new Chess(startFen); history().slice(0,ply).forEach(m=>c.move({from:m.from,to:m.to,promotion:m.promotion})); return c.fen(); }
 function shownPly(){ const n=history().length; return view===null ? n : (after ? view+1 : view); }
-function shownGame(){ return view===null ? game : new Chess(fenAt(shownPly())); }
+function shownGame(){ if(variant) return variant.chess; return view===null ? game : new Chess(fenAt(shownPly())); }
 const toMove=(c,u)=>c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
 const uciOf=m=>m.from+m.to+(m.promotion||'');
 
@@ -557,11 +571,11 @@ async function analyzePosition(){
     cache.set(fen,e); $('lines').textContent=''; render();
   }catch(err){ if(gen===generation) $('lines').textContent=err.message; }
 }
-const canAnalyzeShown=()=>engine.ready && !thinking && analyzing===null && (!vsAI()||!!outcome()) && !shownGame().isGameOver();
+const canAnalyzeShown=()=>!variant && engine.ready && !thinking && analyzing===null && (!vsAI()||!!outcome()) && !shownGame().isGameOver();
 
 function goTo(i){
   const n=history().length; if(!n) return;
-  view=i>=n?null:Math.max(0,i); selected=null; $('lines').textContent=''; render();
+  variant=null; view=i>=n?null:Math.max(0,i); selected=null; $('lines').textContent=''; render();
 }
 
 /* ---- Dibujo ---- */
@@ -572,10 +586,13 @@ function arrow(from,to,color,width,dashed){
   return `<g class="arrow" data-from="${from}" data-to="${to}" opacity=".82"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" ${dashed?'stroke-dasharray=".22 .2"':''}/><polygon points="${x2},${y2} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${color}"/></g>`;
 }
 function renderOverlay(){
-  const fen=shownGame().fen(), rec=view===null?null:records[view];
+  const fen=shownGame().fen(), rec=variant||view===null?null:records[view];
   const e=rec ? positions[shownPly()] : cache.get(fen);
   let svg='';
-  if(e){
+  if(variant){
+    const next=variant.mode==='play' && !variant.busy && variant.moves[variant.step];
+    if(next) svg=arrow(next.slice(0,2),next.slice(2,4),ARROWS[variant.index],.18);
+  }else if(e){
     const n=$('alts').checked?3:1;
     e.lines.slice(0,n).map((l,i)=>[l,i]).reverse().forEach(([l,i])=>{ svg+=arrow(l.pv[0].slice(0,2),l.pv[0].slice(2,4),ARROWS[i],i?.11:.18); });
     if(rec && !after && rec.played!==rec.best) svg+=arrow(rec.played.slice(0,2),rec.played.slice(2,4),'#444a55',.09,true);
@@ -589,26 +606,188 @@ function renderOverlay(){
 function el(tag,text,cls){ const d=document.createElement(tag); d.textContent=text; if(cls) d.className=cls; return d; }
 function renderDetail(){
   const box=$('detail'); box.innerHTML='';
+  $('navRow').hidden=!!variant;
+  if(variant) return renderVariant(box);
   const rec=view===null?null:records[view];
   if(!rec){
     const e=cache.get(shownGame().fen());
     if(!e) return void box.appendChild(el('p',records.length?'Toca una jugada del historial.':'Analiza la partida para ver flechas, categorías y explicaciones.','mut'));
-    e.lines.forEach((l,i)=>{ const d=el('p',`${label(l.score)} · ${line(shownGame().fen(),l.pv).text}`); d.style.borderLeft=`4px solid ${ARROWS[i]}`; d.style.paddingLeft='8px'; box.appendChild(d); });
+    variantList(box,shownGame().fen(),e.lines,null);
     return;
   }
   const [name,icon,color]=CATS[rec.cat], best=line(rec.fen,[rec.best]).moves[0];
   const h=el('h3',`${icon} ${rec.san} · ${name}`); h.style.color=color; box.appendChild(h);
   box.appendChild(el('p',`Jugaste: ${rec.san} · Mejor: ${best?best.san:'—'}`));
   box.appendChild(el('p',`Evaluación: ${label(rec.before)} → ${label(rec.after)}${rec.cpLoss===null?'':` · pérdida ${(rec.cpLoss/100).toFixed(2)} peones`}`));
-  box.appendChild(el('p',`Variante principal: ${line(rec.fen,rec.lines[0]?.pv).text||'—'}`));
   const x=explain(rec), deep=$('deep').checked;
-  (deep?[...x.simple,...x.deep]:x.simple).forEach(t=>box.appendChild(el('p',t,'why')));
+  (deep?[...x.simple,...x.deep.filter(t=>!/^(Plan recomendado|Alternativa \d)/.test(t))]:x.simple).forEach(t=>box.appendChild(el('p',t,'why')));
+  variantList(box,rec.fen,rec.lines,rec);
 }
 function renderReport(){
   const box=$('report'); box.innerHTML=''; if(report) box.appendChild(el('p',report));
   if(records.length && analyzing===null) for(const c of ['w','b']){
     const counts=Object.keys(CATS).map(k=>[k,records.filter(r=>r.color===c&&r.cat===k).length]);
     box.appendChild(el('p',`${c==='w'?'Blancas':'Negras'}: `+counts.map(([k,n])=>`${CATS[k][0]} ${n}`).join(', ')));
+  }
+}
+
+/* ========= 8b. Variantes: reproducir y practicar (siempre sobre una copia) ========= */
+let variant=null;
+const activeGame=()=>variant?variant.chess:game;
+
+function applyLine(fen,moves,n){
+  const c=new Chess(fen); for(const u of moves.slice(0,n)) toMove(c,u); return c;
+}
+async function openVariant(fen,pv,score,mode,index,title){
+  if(!engine.ready||analyzing!==null) return;
+  const v={startFen:fen,moves:[],step:0,mode,index,title,score,chess:new Chess(fen),color:new Chess(fen).turn(),busy:true,msg:'Preparando la variante…',hint:false};
+  variant=v; selected=null; $('lines').textContent=''; render();
+  const c=new Chess(fen);
+  for(const u of pv){ try{ toMove(c,u); v.moves.push(u); }catch{ break; } }
+  try{
+    // Si hay mate y la línea del motor llega cortada, se le pregunta por el resto, jugada a jugada
+    if(score.mate!==undefined){
+      const limit=Math.abs(score.mate)*2+4;
+      while(!c.isCheckmate() && !c.isDraw() && v.moves.length<limit){
+        const res=await engine.search(c.fen(),{movetime:800});
+        if(variant!==v) return;
+        toMove(c,res.best); v.moves.push(res.best);
+      }
+      v.warn=c.isCheckmate()?'':'El motor no completó la secuencia hasta el mate; se muestra hasta donde la calculó.';
+    }
+  }catch(err){ v.warn='No se pudo completar la variante: '+err.message; }
+  if(variant!==v) return;
+  v.busy=false; v.msg=mode==='practice'?'Tu turno: encuentra la mejor jugada.':'';
+  if(!v.moves.length) v.msg='El motor no devolvió una variante.';
+  render(); evalVariant(v);
+}
+function closeVariant(){ variant=null; selected=null; render(); }
+function setStep(k){
+  const v=variant; v.step=Math.max(0,Math.min(v.moves.length,k)); v.chess=applyLine(v.startFen,v.moves,v.step);
+  selected=null; render(); evalVariant(v);
+}
+async function evalVariant(v){
+  if(v.evaluating) return; v.evaluating=true;
+  try{
+    while(variant===v && !cache.has(v.chess.fen())){
+      const fen=v.chess.fen(); const e=await evalFen(fen,+$('speed').value,false);
+      if(variant!==v) break;
+      cache.set(fen,e); render();
+    }
+  }catch(err){ if(variant===v){ v.msg='Sin evaluación: '+err.message; render(); } }
+  finally{ v.evaluating=false; }
+}
+
+/* Explicación de una jugada a partir de hechos verificables en el tablero */
+function describeMove(fen,u){
+  const before=new Chess(fen), c=new Chess(fen), m=toMove(c,u), out=[];
+  if(c.isCheckmate()) out.push('Jaque mate: el rey no tiene ninguna jugada legal para salvarse.');
+  else{
+    if(c.inCheck()){ const n=c.moves().length; out.push(`Da jaque: el rival solo tiene ${n} respuesta${n===1?' legal':'s legales'}.`); }
+    if(before.inCheck()) out.push('Defensa obligada: sale del jaque.');
+  }
+  if(m.captured) out.push(`Captura ${NAMES[m.captured]} en ${m.to}.`);
+  if(m.promotion) out.push(`El peón corona y se convierte en ${NAMES[m.promotion]}.`);
+  if(/^O-O/.test(m.san)) out.push('Enroque: protege el rey y activa la torre.');
+  if(!c.isCheckmate()){
+    if(hanging(c.fen(),m.color).some(p=>p.sq===m.to)) out.push(`La pieza queda al alcance del rival en ${m.to}: es una entrega o un cambio dentro de la variante.`);
+    const th=threats(c.fen()); if(th.length) out.push(`Amenaza capturar ${NAMES[th[0].type]} en ${th[0].sq}.`);
+  }
+  if(!out.length) out.push('Jugada tranquila: mejora la colocación de las piezas sin captura ni jaque.');
+  return {san:m.san,text:out.join(' ')};
+}
+
+async function practiceMove(from,to,promotion){
+  const v=variant, expected=v.moves[v.step], u=from+to+(promotion||''), fen=v.chess.fen();
+  const tried=new Chess(fen), m=toMove(tried,u);
+  v.hint=false;
+  if(u===expected || tried.isCheckmate()){
+    if(u!==expected){ v.done=true; v.chess=tried; v.msg=`✓ ${m.san} también da jaque mate.`; return render(); }
+    const info=describeMove(fen,u);
+    v.step++; v.chess=tried; v.msg=`✓ Correcto: ${info.san}. ${info.text}`;
+    if(v.step>=v.moves.length){ v.done=true; v.msg+=' Variante completada.'; render(); return evalVariant(v); }
+    v.busy=true; render();
+    setTimeout(()=>{
+      if(variant!==v) return;
+      const reply=describeMove(v.chess.fen(),v.moves[v.step]);
+      v.step++; v.chess=applyLine(v.startFen,v.moves,v.step); v.busy=false;
+      v.msg+=` El rival responde ${reply.san}.`;
+      if(v.step>=v.moves.length){ v.done=true; v.msg+=' Variante completada.'; }
+      render(); evalVariant(v);
+    },800);
+    return;
+  }
+  v.busy=true; v.msg=`Comprobando ${m.san} con el motor…`; render();
+  try{
+    const speed=+$('speed').value;
+    const now=cache.get(fen)||await evalFen(fen,speed,false);
+    const e=await evalFen(tried.fen(),speed,false);
+    if(variant!==v) return;
+    cache.set(fen,now);
+    const sign=v.color==='w'?1:-1, reply=e.lines[0]?line(tried.fen(),e.lines[0].pv,6).text:'';
+    const left=Math.ceil((v.moves.length-v.step)/2);
+    let why;
+    if(v.score.mate!==undefined && sign*v.score.mate>0){
+      why = e.score.mate!==undefined && sign*e.score.mate>0
+        ? (Math.abs(e.score.mate)<=left-1 ? `${m.san} también mantiene el mate, pero esta variante sigue otra jugada.` : `${m.san} conserva un mate, pero más lento (quedan ${Math.abs(e.score.mate)} jugadas).`)
+        : `${m.san} deja escapar el mate forzado.`;
+    }else{
+      const drop=Math.max(0,winOf(sign*cpOf(now.score))-winOf(sign*cpOf(e.score)));
+      why = drop<=2 ? `${m.san} también es buena según el motor, pero esta variante sigue otra jugada.`
+        : `${m.san} es peor: tu probabilidad estimada baja ${Math.round(drop)} puntos (evaluación ${label(e.score)}).`;
+    }
+    const loose=hanging(tried.fen(),v.color);
+    if(loose.length) why+=` Deja vulnerable tu ${NAMES[loose[0].type]} en ${loose[0].sq}.`;
+    if(reply) why+=` El rival seguiría con ${reply}.`;
+    v.msg='✗ '+why+' Inténtalo otra vez.';
+  }catch(err){ if(variant===v) v.msg='✗ No es la jugada de la variante. No se pudo evaluar: '+err.message; }
+  if(variant===v){ v.busy=false; render(); }
+}
+
+function button(text,fn,disabled){ const b=el('button',text); b.onclick=fn; b.disabled=!!disabled; b.style.minHeight='44px'; return b; }
+function row(...items){ const d=el('div','','row'); d.style.marginTop='8px'; d.append(...items); return d; }
+
+/* Lista de continuaciones que se pueden reproducir o practicar */
+function variantList(box,fen,lines,rec){
+  const off=!engine.ready||analyzing!==null;
+  lines.forEach((l,i)=>{
+    const name=(i?`Alternativa ${i+1}`:'Mejor continuación')+(l.score.mate!==undefined?` · mate en ${Math.abs(l.score.mate)}`:'');
+    const h=el('p',`${name} (${label(l.score)}): ${line(fen,l.pv,99).text}`); h.style.borderLeft=`4px solid ${ARROWS[i]}`; h.style.paddingLeft='8px';
+    box.append(h,row(button('Reproducir variante',()=>openVariant(fen,l.pv,l.score,'play',i,name),off),
+                     button('Practicar variante',()=>openVariant(fen,l.pv,l.score,'practice',i,name),off)));
+  });
+  if(rec && rec.played!==rec.best && rec.reply.length){
+    box.append(row(button('Ver qué pasa tras tu jugada',()=>openVariant(rec.fen,[rec.played,...rec.reply],rec.after,'play',1,`Consecuencias de ${rec.san}`),off)));
+  }
+}
+
+function renderVariant(box){
+  const v=variant, practice=v.mode==='practice';
+  box.append(el('h3',(practice?'Practicar: ':'Variante: ')+v.title));
+  box.append(row(button('← Volver al análisis',closeVariant)));
+  if(v.warn) box.append(el('p',v.warn,'mut'));
+  const list=row(); let c=new Chess(v.startFen);
+  v.moves.slice(0,practice&&!v.done?v.step:v.moves.length).forEach((u,i)=>{
+    const [,turn,,,,num]=c.fen().split(' '); const m=toMove(c,u);
+    const b=button((turn==='w'?num+'. ':i?'':num+'… ')+m.san,()=>setStep(i+1),practice); if(i===v.step-1) b.className='on'; list.append(b);
+  });
+  box.append(list);
+  if(v.msg){ const p=el('p',v.msg); p.setAttribute('role','status'); box.append(p); }
+  if(practice){
+    box.append(row(button('Reiniciar',()=>{ v.done=false; v.hint=false; v.msg='Tu turno: encuentra la mejor jugada.'; setStep(0); },v.busy),
+      button('Pista',()=>{ v.hint=true; render(); },v.busy||v.done),
+      button('Ver solución',()=>{ v.mode='play'; v.msg=''; setStep(0); },v.busy)));
+  }else{
+    box.append(row(button('⏮',()=>setStep(0),v.busy||!v.step),button('◀ Atrás',()=>setStep(v.step-1),v.busy||!v.step),
+      button('Adelante ▶',()=>setStep(v.step+1),v.busy||v.step>=v.moves.length),button('⏭',()=>setStep(v.moves.length),v.busy||v.step>=v.moves.length),
+      button('Practicar variante',()=>{ v.mode='practice'; v.done=false; v.msg='Tu turno: encuentra la mejor jugada.'; setStep(0); },v.busy||!v.moves.length)));
+    if(!v.busy){
+      box.append(el('p',`Posición ${v.step} de ${v.moves.length}`,'mut'));
+      if(v.step){ const d=describeMove(applyLine(v.startFen,v.moves,v.step-1).fen(),v.moves[v.step-1]); box.append(el('p',`${d.san}: ${d.text}`,'why')); }
+      const e=cache.get(v.chess.fen()); box.append(el('p','Evaluación: '+(e?label(e.score):'calculando…')));
+      const bal=material(v.chess,v.color)-material(new Chess(v.startFen),v.color);
+      if(v.step && bal) box.append(el('p',`Balance de material en la variante para las ${v.color==='w'?'blancas':'negras'}: ${bal>0?'+':''}${bal}.`));
+    }
   }
 }
 
@@ -702,7 +881,7 @@ if(!Chess){
   $('newBtn').onclick=newGame;
   $('color').onchange=newGame;
   $('mode').onchange=()=>{ generation++; selected=null; clearAnalysis(); render(); save(); aiTurn(); };
-  $('elo').oninput=()=>{ $('eloOut').textContent=$('elo').value; save(); };
+  $('elo').oninput=()=>{ showLevel(); save(); };
   $('undoBtn').onclick=undo;
   $('resignBtn').onclick=()=>{ reset(); resigned=$('color').value; render(); save(); };
   $('flipBtn').onclick=()=>{ flipped=!flipped; render(); save(); };
@@ -720,7 +899,7 @@ if(!Chess){
     document.querySelectorAll('nav [data-page]').forEach(x=>x.classList.toggle('on',x===b));
     document.querySelectorAll('.page').forEach(p=>p.classList.toggle('act',p.id==='p-'+b.dataset.page));
   });
-  render(); loadEngine();
+  showLevel(); render(); loadEngine();
 }
 </script>
 </body>
